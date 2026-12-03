@@ -1,7 +1,7 @@
 // Offline support: the app files are served from the cache at once (the app opens without
 // network), and refreshed in the background. VERSION is replaced by the build: a new version
 // replaces the cache. Google requests are never cached.
-const VERSION = '2.1.1-202612022301';
+const VERSION = '2.1.1-202612031824';
 const CACHE = `portefeuille-${VERSION}`;
 const SHELL = [
   './', 'index.html', 'app.css', 'manifest.webmanifest', 'js/app.js', 'js/drive.js', 'js/crypt.js',

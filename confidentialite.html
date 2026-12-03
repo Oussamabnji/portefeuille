@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<title>Portefeuille — Confidentialité</title>
+<style>
+  :root { color-scheme: dark light; --bg: #0d1a14; --text: #e6f2ea; --muted: #9db5a6; --accent: #5fd39a; }
+  @media (prefers-color-scheme: light) { :root { --bg: #f4f8f5; --text: #14261c; --muted: #4d6657; --accent: #1f8a55; } }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.6 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  main { max-width: 680px; margin: 0 auto; padding: 32px 16px 64px; }
+  h1 { font-size: 1.6rem; margin: 0 0 4px; }
+  h2 { font-size: 1.1rem; margin: 28px 0 6px; color: var(--accent); }
+  p, li { color: var(--text); }
+  .muted { color: var(--muted); font-size: .9rem; }
+  a { color: var(--accent); }
+</style>
+</head>
+<body>
+<main>
+  <h1>Règles de confidentialité</h1>
+  <p class="muted">Portefeuille — application personnelle de suivi de finances. Dernière mise à jour : 3 décembre 2026.</p>
+
+  <h2>En résumé</h2>
+  <p>Portefeuille n’a pas de serveur. Tes données restent sur ton PC, sur ton iPhone et dans ton propre Google Drive, chiffrées par un mot de passe que toi seul connais. Personne d’autre, y compris l’auteur de l’application, ne peut les lire.</p>
+
+  <h2>Données traitées</h2>
+  <ul>
+    <li>Les données financières que tu saisis : comptes, opérations, budgets, placements, dettes.</li>
+    <li>L’adresse e-mail de ton compte Google, affichée pour savoir quel compte est connecté.</li>
+  </ul>
+
+  <h2>Accès à Google Drive</h2>
+  <p>L’application demande uniquement l’autorisation <code>drive.file</code> : elle ne voit que les fichiers qu’elle a créés elle-même (le dossier « Portefeuille »), jamais tes autres fichiers. Elle s’en sert pour déposer et lire la copie chiffrée de tes données, les sauvegardes quotidiennes et les opérations saisies sur l’iPhone.</p>
+  <p>L’utilisation des données reçues des API Google respecte les <a href="https://developers.google.com/terms/api-services-user-data-policy" rel="noopener">règles relatives aux données utilisateur des services API Google</a>, y compris les exigences d’utilisation limitée.</p>
+
+  <h2>Chiffrement</h2>
+  <p>Avant d’être envoyées sur Drive, les données sont chiffrées sur l’appareil (AES-256-GCM, clé dérivée de ton mot de passe de synchronisation par PBKDF2). Sans ce mot de passe, les fichiers déposés sur Drive sont illisibles.</p>
+
+  <h2>Partage et publicité</h2>
+  <p>Aucune donnée n’est vendue, partagée, transmise à des tiers ni utilisée pour de la publicité. L’application ne contient aucun outil de mesure d’audience ni traceur.</p>
+
+  <h2>Supprimer tes données ou retirer l’accès</h2>
+  <ul>
+    <li>Dans l’application : Réglages → Déconnecter (iPhone) ou Paramètres → iPhone et Google Drive → Déconnecter (PC).</li>
+    <li>Retirer l’accès à tout moment : <a href="https://myaccount.google.com/permissions" rel="noopener">myaccount.google.com/permissions</a>.</li>
+    <li>Supprimer les fichiers : efface le dossier « Portefeuille » dans ton Google Drive.</li>
+  </ul>
+
+  <h2>Contact</h2>
+  <p>Pour toute question, ouvre un ticket (« Issues ») sur le dépôt GitHub qui héberge cette page.</p>
+
+  <p class="muted"><a href="./">← Retour à l’application</a></p>
+</main>
+</body>
+</html>
