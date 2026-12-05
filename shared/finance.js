@@ -456,6 +456,36 @@ export function debtJournal() {
   ].sort((a, b) => ((a.date || '') < (b.date || '') ? 1 : (a.date || '') > (b.date || '') ? -1 : 0));
 }
 
+/**
+ * Your share of the results of each sell and dividend (realized gains, minus losses) that can
+ * repay a debt by compensation: money held for you by the person the orders went through, which
+ * never reached your accounts. `members` = how many people shared the order (3 = a third each).
+ * `used` = what compensations already took from it (`exclude`: a compensation being edited).
+ * A compensation is a repayment with `offset: { kind: 'gains', trades: [{ id, amount }] }`.
+ */
+export function offsetGains({ exclude = null } = {}) {
+  const { events } = memberLedger();
+  const byTrade = new Map();
+  for (const e of events) {
+    if (e.trade.side === 'buy') continue;
+    if (!byTrade.has(e.trade.id)) byTrade.set(e.trade.id, { trade: e.trade, members: new Set(), mine: null });
+    const g = byTrade.get(e.trade.id);
+    if (e.share > 1e-9) g.members.add(e.memberId);
+    if (e.memberId === SELF_ID) g.mine = e;
+  }
+  const used = new Map();
+  for (const r of get().repayments) {
+    if (r.id === exclude || r.offset?.kind !== 'gains') continue;
+    for (const x of r.offset.trades || []) used.set(x.id, (used.get(x.id) || 0) + (x.amount || 0));
+  }
+  const rows = [...byTrade.values()].filter((g) => g.mine).map((g) => {
+    const realized = round2(g.mine.realized);
+    const u = round2(used.get(g.trade.id) || 0);
+    return { trade: g.trade, members: g.members.size, share: g.mine.share, realized, used: u, available: round2(realized - u) };
+  }).sort((a, b) => (a.trade.date < b.trade.date ? 1 : -1));
+  return { rows, used: round2(sum(rows, (r) => r.used)), available: round2(sum(rows, (r) => r.available)) };
+}
+
 /** Month by month cumulative borrowed / repaid. Undated movements count from the first month. */
 export function debtTimeline() {
   const j = debtJournal();

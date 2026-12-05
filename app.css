@@ -213,3 +213,6 @@ body.setup main { padding-bottom: 40px; }
 .toast { position: fixed; left: 16px; right: 16px; bottom: calc(var(--tabs-h) + env(safe-area-inset-bottom) + 16px); z-index: 20; display: flex; justify-content: center; pointer-events: none; }
 .toast p { margin: 0; max-width: 560px; padding: 12px 16px; border-radius: 14px; background: #1b2f23; border: 1px solid var(--border); box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4); font-size: 14.5px; }
 .toast p.error { background: #3a1d1d; color: #ffd2d2; }
+
+/* Transfer sheet */
+.tf-swap { display: flex; justify-content: center; margin: -6px 0; }

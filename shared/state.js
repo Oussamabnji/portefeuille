@@ -161,7 +161,7 @@ export function setNav(fundId, date, nav, note = '') {
   emit();
 }
 
-export const newId = (coll) => uid({ transactions: 'tx', trades: 'tr', assets: 'as', lenders: 'ln', loans: 'lo', repayments: 'rp' }[coll] || 'id');
+export const newId = (coll) => uid({ transactions: 'tx', trades: 'tr', assets: 'as', lenders: 'ln', loans: 'lo', repayments: 'rp', transfers: 'tf' }[coll] || 'id');
 
 // ------------------------------------------------------------------ Google account and Drive folder
 export function setClientId(id) { meta.clientId = String(id || '').trim(); save(); emit(); }

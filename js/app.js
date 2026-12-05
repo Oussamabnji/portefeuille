@@ -239,6 +239,10 @@ function categoryOptions(selected) {
   }
   return `<option value="">— Sans catégorie —</option>${[...groups].map(([name, list]) => `<optgroup label="${esc(name)}">${list.map((c) => `<option value="${c.id}" data-type="${c.type}" ${c.id === selected ? 'selected' : ''}>${esc(c.sub)}</option>`).join('')}</optgroup>`).join('')}`;
 }
+/** The category of internal transfers (key 'transfer' on the PC). */
+const transferCategory = () => S.get().categories.find((c) => c.key === 'transfer') || S.get().categories.find((c) => c.type === 'transfer' && /virement/i.test(c.sub)) || S.get().categories.find((c) => c.type === 'transfer') || null;
+const isTransfer = (t) => !!t && (!!t.transferId || S.category(t.categoryId)?.type === 'transfer');
+const transferPeer = (t) => (t?.transferId ? S.get().transactions.find((x) => x.transferId === t.transferId && x.id !== t.id) || null : null);
 const findCategory = (name, sub) => S.get().categories.find((c) => c.name.toLowerCase() === name.toLowerCase() && c.sub.toLowerCase() === sub.toLowerCase());
 /** Most used categories / accounts of the last operations, for one-tap choices. */
 function favourites(dir) {
@@ -303,7 +307,7 @@ function txRow(t, local) {
   const c = S.category(t.categoryId);
   const type = c?.type || (t.amount < 0 ? 'expense' : 'income');
   return `<li><button type="button" class="row" data-tx="${t.id}">
-    <span class="main"><span class="title">${esc(t.description)}${chip(local.get(`transactions:${t.id}`))}</span><span class="sub">${esc(c ? c.sub : 'Sans catégorie')} · ${esc(S.account(t.accountId)?.name || '—')}</span></span>
+    <span class="main"><span class="title">${esc(t.description)}${chip(local.get(`transactions:${t.id}`))}</span><span class="sub">${isTransfer(t) ? `Virement · ${esc(S.account(t.accountId)?.name || '—')} ${t.amount < 0 ? '→' : '←'} ${esc(S.account(transferPeer(t)?.accountId || t.peerAccountId)?.name || '?')}` : `${esc(c ? c.sub : 'Sans catégorie')} · ${esc(S.account(t.accountId)?.name || '—')}`}</span></span>
     <span class="end ${t.amount > 0 && type === 'income' ? 'pos' : ''} ${F.MOVE_TYPES.includes(type) ? 'muted' : ''}">${money(t.amount, { sign: true })}</span>
   </button></li>`;
 }
@@ -346,6 +350,7 @@ function opsView() {
 /** The « + » sheet: an expense or an income in a few taps; other entries are linked below. */
 function quickAdd(preset = {}) {
   const tx = preset.tx || null;
+  if (isTransfer(tx)) { transferForm(tx); return; }
   const isNew = !tx;
   let dir = preset.dir || (tx ? (tx.amount > 0 ? 'in' : 'out') : 'out');
   const t = tx || { date: today(), accountId: preset.accountId || '', amount: '', description: '', categoryId: '', note: '' };
@@ -367,6 +372,7 @@ function quickAdd(preset = {}) {
       <div class="seg" role="radiogroup" aria-label="Sens">
         <label><input type="radio" name="dir" value="out" ${dir === 'out' ? 'checked' : ''}/>Dépense</label>
         <label><input type="radio" name="dir" value="in" ${dir === 'in' ? 'checked' : ''}/>Revenu</label>
+        ${isNew ? '<label><input type="radio" name="dir" value="transfer"/>Virement</label>' : ''}
       </div>
       <label class="amount-field"><span class="sr">Montant</span><input name="amount" type="text" inputmode="decimal" placeholder="0,00" value="${esc(amountStr(t.amount === '' ? '' : Math.abs(t.amount)))}" autocomplete="off" required ${isNew ? 'autofocus' : ''} /><span class="cur">${esc(S.get().currency || 'MAD')}</span></label>
       <div class="field"><label for="f-desc">Libellé</label><input id="f-desc" name="description" type="text" value="${esc(t.description)}" list="descs" maxlength="200" autocomplete="off" enterkeyhint="done" placeholder="ex. Courses Marjane" /></div>
@@ -376,7 +382,7 @@ function quickAdd(preset = {}) {
         <div class="chips"><button type="button" class="chip-btn" data-day="${today()}">Aujourd’hui</button><button type="button" class="chip-btn" data-day="${addDays(today(), -1)}">Hier</button><input name="date" type="date" value="${esc(t.date)}" aria-label="Date" required /></div>
       </div>
       <details ${t.note ? 'open' : ''}><summary>Note</summary><textarea name="note" maxlength="500" aria-label="Note">${esc(t.note || '')}</textarea></details>
-      ${isNew ? `<div class="more-entries"><span class="muted sm">Autre saisie :</span><button type="button" class="link" data-other="trade">Ordre de bourse</button><button type="button" class="link" data-other="repay">Remboursement</button><button type="button" class="link" data-other="loan">Prêt reçu</button></div>` : ''}`,
+      ${isNew ? `<div class="more-entries"><span class="muted sm">Autre saisie :</span><button type="button" class="link" data-other="transfer">Virement</button><button type="button" class="link" data-other="trade">Ordre de bourse</button><button type="button" class="link" data-other="repay">Remboursement</button><button type="button" class="link" data-other="loan">Prêt reçu</button></div>` : ''}`,
     extra: isNew ? null : { label: 'Supprimer', danger: true, onClick: () => { if (!confirm('Supprimer cette opération ?')) return false; S.remove('transactions', t.id); toast('Opération supprimée (à envoyer)'); } },
     onMount(form) {
       const submit = $('[data-submit]', sheet);
@@ -406,9 +412,14 @@ function quickAdd(preset = {}) {
         const d = e.target.closest('[data-day]');
         if (d) { form.date.value = d.dataset.day; refresh(); }
         const o = e.target.closest('[data-other]');
-        if (o) closeThen(() => (o.dataset.other === 'trade' ? tradeForm() : o.dataset.other === 'repay' ? repayForm() : loanForm()));
+        if (o) closeThen(() => (o.dataset.other === 'transfer' ? transferForm() : o.dataset.other === 'trade' ? tradeForm() : o.dataset.other === 'repay' ? repayForm() : loanForm()));
       });
       form.addEventListener('change', (e) => {
+        if (e.target.name === 'dir' && e.target.value === 'transfer') {
+          const a = parseAmount(form.amount.value);
+          closeThen(() => transferForm(null, { amount: Number.isFinite(a) ? Math.abs(a) : '', date: form.date.value, from: form.accountId.value }));
+          return;
+        }
         if (e.target.name === 'dir') {
           dir = e.target.value;
           const keep = form.accountId.value;
@@ -440,6 +451,87 @@ function quickAdd(preset = {}) {
       if (!v.accountId) return 'Choisis un compte.';
       S.upsert('transactions', { id: t.id || S.newId('transactions'), accountId: v.accountId, date: v.date, description: v.description.trim() || '(sans libellé)', amount: round2(Math.abs(a) * (v.dir === 'in' ? 1 : -1)), categoryId: v.categoryId || null, note: (v.note || '').trim() });
       toast(isNew ? 'Ajoutée · envoyée à la prochaine synchro' : 'Modifiée · envoyée à la prochaine synchro');
+      if (S.tokenValid()) setTimeout(() => doSync({ quiet: true }), 400);
+    }
+  });
+}
+
+// ------------------------------------------------------------------ internal transfer
+/**
+ * Transfer between two of your accounts: an outflow and the matching inflow, linked by a shared
+ * transferId and filed under « Virement interne » — neither revenue nor spending (same as the PC).
+ * `leg` edits an existing transfer (both sides); a side without its pair is completed here.
+ */
+function transferForm(leg = null, preset = {}) {
+  const accs = activeAccounts();
+  if (accs.length < 2) { toast('Il faut au moins deux comptes pour faire un virement.', 'error'); return; }
+  const peer = transferPeer(leg);
+  const outLeg = leg ? (leg.amount < 0 ? leg : peer) : null;
+  const inLeg = leg ? (leg.amount < 0 ? peer : leg) : null;
+  const from = outLeg?.accountId || (leg && leg.amount > 0 ? leg.peerAccountId : null) || preset.from || favourites('out').accs[0]?.id || accs[0].id;
+  const to = inLeg?.accountId || (leg && leg.amount < 0 ? leg.peerAccountId : null) || accs.find((a) => a.id !== from)?.id;
+  const bal = F.balances();
+  const accOpts = (sel) => opts(accs.map((a) => [a.id, `${a.name} · ${moneyText(bal.get(a.id) || 0)}`]), sel);
+  const amount0 = leg ? Math.abs(leg.amount) : preset.amount ?? '';
+  openSheet({
+    title: leg ? 'Modifier le virement' : 'Virement entre comptes',
+    tall: true,
+    submitLabel: leg ? 'Enregistrer' : 'Virer',
+    body: `
+      <p class="muted sm">Une sortie et une entrée liées : ni revenu, ni dépense. Les soldes des deux comptes bougent du même montant.</p>
+      <label class="amount-field"><span class="sr">Montant</span><input name="amount" type="text" inputmode="decimal" placeholder="0,00" value="${esc(amountStr(amount0))}" autocomplete="off" required ${leg ? '' : 'autofocus'} /><span class="cur">${esc(S.get().currency || 'MAD')}</span></label>
+      <div class="field"><label for="tf-from">Depuis</label><select id="tf-from" name="from">${accOpts(from)}</select></div>
+      <div class="tf-swap"><button type="button" class="chip-btn" data-swap aria-label="Inverser les deux comptes">⇅ Inverser</button></div>
+      <div class="field"><label for="tf-to">Vers</label><select id="tf-to" name="to">${accOpts(to)}</select></div>
+      ${leg && !peer ? `<p class="muted sm">L’autre côté de ce virement n’est pas relié${leg.peerAccountId ? ` (${esc(S.account(leg.peerAccountId)?.name || 'autre compte')} est seulement noté)` : ''}. Seule cette opération est modifiée ; pour la relier, passe par le PC.</p>` : ''}
+      <div class="field"><label for="tf-desc">Libellé</label><input id="tf-desc" name="description" type="text" value="${esc((outLeg || inLeg)?.description || 'Virement')}" maxlength="200" autocomplete="off" enterkeyhint="done" /></div>
+      <div class="field"><span class="label">Date</span>
+        <div class="chips"><button type="button" class="chip-btn" data-day="${today()}">Aujourd’hui</button><button type="button" class="chip-btn" data-day="${addDays(today(), -1)}">Hier</button><input name="date" type="date" value="${esc(outLeg?.date || inLeg?.date || preset.date || today())}" aria-label="Date" required /></div>
+      </div>
+      <details ${(outLeg || inLeg)?.note ? 'open' : ''}><summary>Note</summary><textarea name="note" maxlength="500" aria-label="Note">${esc((outLeg || inLeg)?.note || '')}</textarea></details>`,
+    extra: leg ? { label: 'Supprimer', danger: true, onClick: () => {
+      if (!confirm(peer ? 'Supprimer ce virement ? Ses deux opérations seront supprimées.' : 'Supprimer cette opération ?')) return false;
+      for (const x of [leg, peer].filter(Boolean)) S.remove('transactions', x.id);
+      toast('Virement supprimé (à envoyer)');
+      if (S.tokenValid()) setTimeout(() => doSync({ quiet: true }), 400);
+    } } : null,
+    onMount(form) {
+      const submit = $('[data-submit]', sheet);
+      const refresh = () => {
+        const a = parseAmount(form.amount.value);
+        const f = S.account(form.from.value), t = S.account(form.to.value);
+        submit.textContent = `${leg ? 'Enregistrer' : 'Virer'}${Number.isFinite(a) && a ? ` ${moneyText(Math.abs(a))}` : ''}${f && t && f !== t ? ` · ${f.name} → ${t.name}` : ''}`;
+        form.querySelectorAll('[data-day]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.day === form.date.value)));
+      };
+      form.addEventListener('click', (e) => {
+        if (e.target.closest('[data-swap]')) { const f = form.from.value; form.from.value = form.to.value; form.to.value = f; refresh(); }
+        const d = e.target.closest('[data-day]');
+        if (d) { form.date.value = d.dataset.day; refresh(); }
+      });
+      form.addEventListener('change', refresh);
+      form.amount.addEventListener('input', refresh);
+      refresh();
+    },
+    onSubmit(v) {
+      const a = round2(Math.abs(parseAmount(v.amount)));
+      if (!Number.isFinite(a) || a === 0) return 'Indique un montant.';
+      if (!v.from || !v.to) return 'Choisis les deux comptes.';
+      if (v.from === v.to) return 'Choisis deux comptes différents.';
+      if (!v.date) return 'Indique une date.';
+      if (leg && !peer) { // a lone side: never creates the other one (it may already be on that account)
+        S.upsert('transactions', { id: leg.id, accountId: leg.amount < 0 ? v.from : v.to, amount: leg.amount < 0 ? -a : a, date: v.date, description: v.description.trim() || 'Virement', note: (v.note || '').trim() });
+        toast('Opération modifiée · envoyée à la prochaine synchro');
+        if (S.tokenValid()) setTimeout(() => doSync({ quiet: true }), 400);
+        return;
+      }
+      const cat = transferCategory();
+      const link = leg?.transferId || S.newId('transfers');
+      const common = { date: v.date, description: v.description.trim() || 'Virement', categoryId: cat?.id || null, note: (v.note || '').trim(), transferId: link };
+      // Without the category on this phone, the PC files both sides under « Virement interne ».
+      if (!cat) common.categoryRef = { name: 'Virements', sub: 'Virement interne', type: 'transfer' };
+      S.upsert('transactions', { id: outLeg?.id || S.newId('transactions'), accountId: v.from, amount: -a, ...common });
+      S.upsert('transactions', { id: inLeg?.id || S.newId('transactions'), accountId: v.to, amount: a, ...common });
+      toast(leg ? 'Virement modifié · envoyé à la prochaine synchro' : 'Virement ajouté · envoyé à la prochaine synchro');
       if (S.tokenValid()) setTimeout(() => doSync({ quiet: true }), 400);
     }
   });
